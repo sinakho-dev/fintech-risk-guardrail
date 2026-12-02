@@ -37,7 +37,7 @@ A Java (Maven) retail investing and trading risk-management engine designed to e
 
 \- \[x] \*\*Module 1:\*\* Single-stock thesis validator \& 5% concentration guardrail
 
-\- \[ ] \*\*Module 2:\*\* Active trading risk calculator (0.5% max risk per trade) \& automated 2-loss daily lockout
+\- \[x] \*\*Module 2:\*\* Active trading risk calculator (0.5% max risk per trade) \& automated 2-loss daily lockout
 
 \- \[ ] \*\*Module 3:\*\* ETF holdings overlap analyzer
 
