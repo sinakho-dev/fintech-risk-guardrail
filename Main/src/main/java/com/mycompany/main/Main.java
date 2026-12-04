@@ -70,5 +70,21 @@ public class Main {
         ETFOverlapAnalyser nasdaq = new ETFOverlapAnalyser("STXNDQ.JO", satrixNasdaqHoldings);
 
         sp500.printOverlapReport(nasdaq);
+
+        // --- MODULE 4: Persistent SQLite Trade & Thesis Journal ---
+        System.out.println("\n=== Module 4: SQLite PERSISTENCE ===");
+        GuardrailDatabase db = new GuardrailDatabase();
+
+        db.saveThesis(
+                "PPH.JO",
+                "new store rollouts and fintech/flash services",
+                "higher headline earnings per share over 3 years",
+                "headline earnings per share fall in two consecutive results",
+                "2027-05-31"
+        );
+
+        db.logTradeOutcome(-25.00, 4975.00, false);
+        db.logTradeOutcome(-24.00, 4951.00, true);
+        db.printTradeHistory();
     }
 }

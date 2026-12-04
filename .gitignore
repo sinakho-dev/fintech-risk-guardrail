@@ -23,3 +23,7 @@
 hs_err_pid*
 replay_pid*
 /Main/target/
+
+# Local SQLite database files
+*.db
+guardrail.db
