@@ -4,87 +4,133 @@
 package com.mycompany.main;
 
 import java.time.LocalDate;
-import java.util.Map;
+import java.time.format.DateTimeParseException;
+import java.util.Scanner;
 
 /**
+ * Interactive CLI entry point for the FinTech Risk Guardrail Engine.
  *
  * @author Sinakho
  */
 public class Main {
 
     public static void main(String[] args) {
-        // --- MODULE 1: Long-Term Equity Concentration Guardrail ---
-        double totalPortfolioZar = 79292.00;
-        double proposedSingleStockBuy = 20000.00;
-
-        StockThesis pepkor = new StockThesis(
-                "PPH.JO",
-                "new store rollouts and fintech/flash services",
-                "higher headline earnings per share over 3 years",
-                "headline earnings per share fall in two consecutive results",
-                LocalDate.of(2027, 5, 31)
-        );
-
-        pepkor.printSummary();
-
-        //Verify whether R20,000 fits within the 5% single-stock cap (R3,964.60 max)
-        if (pepkor.passesPositionCap(proposedSingleStockBuy, totalPortfolioZar)) {
-            System.out.println("STATUS: Approved to buy.");
-        } else {
-            System.out.printf("BLOCKED: R%.2f exceeds your 5%% single-stock cap (Max allowed: R%.2f)%n",
-                    proposedSingleStockBuy, totalPortfolioZar * 0.05);
-        }
-
-        // --- MODULE 2: Active Trading Risk & Circuit-Breaker Guardrail ---
-        System.out.println("\n=== MODULE 2: Active Trading Guardrail ===");
-        TradingRiskGuardrail cfdGuard = new TradingRiskGuardrail(5000.00); // $5,000 equity -> $25 max risk
-
-        cfdGuard.validateTrade(50.00);          //Blocked: exceeds $25 (0.5% cap)
-        cfdGuard.validateTrade(25.00);          //Approved: exact 0.5% risk
-        cfdGuard.recordTradeOutcome(-25.00);    //Loss 1 recorded ($4,975 equity remaining)
-
-        cfdGuard.validateTrade(24.00);          //Approved: within 0.5% of $4,975 ($24.88 max)
-        cfdGuard.recordTradeOutcome(-24.00);    //Loss 2 recorded -> Triggers daily lockout
-
-        cfdGuard.validateTrade(10.00);          //Blocked: account locked until next trading session
-
-        // --- MODULE 3: ETF Holdings Overlap Analyser ---
-        System.out.println("\n=== MODULE 3: ETF OVERLAP ANALYSER ===");
-        Map<String, Double> satrixSp500Holdings = Map.of(
-                "AAPL", 7.10,
-                "MSFT", 6.80,
-                "NVDA", 6.50,
-                "AMZN", 3.80,
-                "BRK.B", 1.70
-        );
-
-        Map<String, Double> satrixNasdaqHoldings = Map.of(
-                "AAPL", 8.90,
-                "MSFT", 8.40,
-                "NVDA", 8.10,
-                "AMZN", 5.20,
-                "META", 4.90
-        );
-
-        ETFOverlapAnalyser sp500 = new ETFOverlapAnalyser("STX500.JO", satrixSp500Holdings);
-        ETFOverlapAnalyser nasdaq = new ETFOverlapAnalyser("STXNDQ.JO", satrixNasdaqHoldings);
-
-        sp500.printOverlapReport(nasdaq);
-
-        // --- MODULE 4: Persistent SQLite Trade & Thesis Journal ---
-        System.out.println("\n=== Module 4: SQLite PERSISTENCE ===");
+        Scanner input = new Scanner(System.in);
         GuardrailDatabase db = new GuardrailDatabase();
+        TradingRiskGuardrail cfdGuard = new TradingRiskGuardrail(5000.00);
+        boolean running = true;
 
-        db.saveThesis(
-                "PPH.JO",
-                "new store rollouts and fintech/flash services",
-                "higher headline earnings per share over 3 years",
-                "headline earnings per share fall in two consecutive results",
-                "2027-05-31"
-        );
+        while (running) {
+            System.out.println("\n=== FINTECH RISK GUARDRAIL ENGINE ===");
+            System.out.println("1. Validate & Save New Stock Thesis");
+            System.out.println("2. View Saved Theses (from SQLite)");
+            System.out.println("3. Validate Active Trade Risk (0.5% Cap)");
+            System.out.println("4. Record Closed Trade Outcome");
+            System.out.println("5. View Persistent Trade History (from SQLite)");
+            System.out.println("0. Exit");
+            System.out.println("Select an option: ");
+            int choice;
+            try {
+                choice = Integer.parseInt(input.nextLine().trim());
+            } catch (NumberFormatException e) {
+                System.out.println("INPUT ERROR: Please enter a valid menu number.");
+                continue; //Jumps straight back to the top of the while loop
+            }
 
-        db.logTradeOutcome(-25.00, 4975.00, false);
-        db.logTradeOutcome(-24.00, 4951.00, true);
-        db.printTradeHistory();
+            switch (choice) {
+                case 1 ->
+                    handleNewThesis(input, db);
+
+                case 2 ->
+                    db.printSavedTheses();
+
+                case 3 ->
+                    handleValidateTrade(input, cfdGuard);
+
+                case 4 ->
+                    handleRecordOutcome(input, cfdGuard, db);
+
+                case 5 ->
+                    db.printTradeHistory();
+
+                case 0 -> {
+                    running = false;
+                    System.out.println("Guardrail session closed. Stay disciplined");
+                }
+
+                default ->
+                    System.out.println("Invalid option. Try again.");
+            }
+
+        }
+        input.close();
+    }
+
+    //Case 1: Collects thesis inputs, enforces 5% cap and saves to SQLite if apprved.
+    private static void handleNewThesis(Scanner input, GuardrailDatabase db) {
+        try {
+            System.out.print("Ticker (e.g., PPH.JO): ");
+            String ticker = input.nextLine();
+
+            System.out.print("The Change (catalyst): ");
+            String theChange = input.nextLine();
+
+            System.out.print("Money impact (financial driver): ");
+            String moneyImpact = input.nextLine();
+
+            System.out.print("Kill Switch (invalidation trigger): ");
+            String killSwitch = input.nextLine();
+
+            System.out.print("Review Date (YYYY-MM-DD): ");
+            String reviewDateText = input.nextLine().trim();
+            LocalDate reviewDate = LocalDate.parse(reviewDateText);
+
+            System.out.print("Total Portfolio Value (ZAR): ");
+            double portfolioZar = Double.parseDouble(input.nextLine().trim());
+
+            System.out.print("Proposed Buy Amount (ZAR): ");
+            double proposedBuyZar = Double.parseDouble(input.nextLine().trim());
+
+            //Validates that none of the 4 thesis fields are blank
+            StockThesis thesis = new StockThesis(ticker, theChange, moneyImpact, killSwitch, reviewDate);
+            thesis.printSummary();
+
+            if (thesis.passesPositionCap(proposedBuyZar, portfolioZar)) {
+                System.out.println("STATUS: Approved to buy.");
+                db.saveThesis(ticker, theChange, moneyImpact, killSwitch, reviewDateText);
+            } else {
+                System.out.printf("BLOCKED: R%.2f exceeds your 5%% single-stock cap (Max allowed: R%.2f)%n",
+                        proposedBuyZar, portfolioZar * 0.05);
+            }
+        } catch (DateTimeParseException e) {
+            System.out.println("INPUT ERROR: Use YYYY-MM-DD format for the date (e.g., 2027-05-31).");
+        } catch (NumberFormatException e) {
+            System.out.println("INPUT ERROR: Enter valid numbers for ZAR amounts.");
+        } catch (IllegalArgumentException e) {
+            System.out.println(e.getMessage()); //Catches blank thesis fields cleanly!
+        }
+    }
+
+    //Case 3: Checks if a proposed stop-loss risk fits within 0.5% of account equity.
+    private static void handleValidateTrade(Scanner input, TradingRiskGuardrail cfdGuard) {
+        try {
+            System.out.print("Proposed Risk Amount ($): ");
+            double riskAmount = Double.parseDouble(input.nextLine().trim());
+            cfdGuard.validateTrade(riskAmount);
+        } catch (NumberFormatException e) {
+            System.out.println("INPUT ERROR: Enter a valid dollar amount.");
+        }
+    }
+
+    //Case 4: Records a closed trade's PnL and persists the updated state to SQLite.
+    private static void handleRecordOutcome(Scanner input, TradingRiskGuardrail cfdGuard, GuardrailDatabase db) {
+        try {
+            System.out.print("Closed Trade PnL ($ - use negative for loss, e.g. -25.00): ");
+            double pnl = Double.parseDouble(input.nextLine().trim());
+            cfdGuard.recordTradeOutcome(pnl);
+            db.logTradeOutcome(pnl, cfdGuard.getCurrentEquity(), cfdGuard.isLockedOut());
+        } catch (NumberFormatException e) {
+            System.out.println("INPUT ERROR: Enter a valid dollar amount.");
+        }
     }
 }

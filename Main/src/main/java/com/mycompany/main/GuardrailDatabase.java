@@ -116,4 +116,27 @@ public class GuardrailDatabase {
         }
     }
 
+    //Prints all the theses
+    public void printSavedTheses() {
+        String sql = "SELECT id, ticker, the_change, money_impact, kill_switch, review_date FROM stock_theses;";
+
+        System.out.println("=== SAVED INVESTMENT THESES (SQLite) ===");
+
+        try (Connection conn = DriverManager.getConnection(DB_URL); Statement stmt = conn.createStatement(); ResultSet rs = stmt.executeQuery(sql)) {
+            while (rs.next()) {
+                int id = rs.getInt("id");
+                String ticker = rs.getString("ticker");
+                String the_change = rs.getString("the_change");
+                String money_impact = rs.getString("money_impact");
+                String kill_switch = rs.getString("kill_switch");
+                String review_date = rs.getString("review_date");
+
+                System.out.printf("#%d Ticker: %s | Change: %s | Money: %s | KillSwitch Triggered: %s | Review Date: %s%n",
+                        id, ticker, the_change, money_impact, kill_switch, review_date);
+            }
+        } catch (SQLException e) {
+            System.err.println("DATABASE ERROR (Read History): " + e.getMessage());
+        }
+    }
+
 }

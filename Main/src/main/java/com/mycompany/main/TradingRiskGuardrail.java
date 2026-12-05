@@ -33,6 +33,16 @@ public class TradingRiskGuardrail {
         return accountEquity * MAX_RISK_PERCENT;
     }
 
+    //Returns the current active trading account equity after recorded wins and losses.
+    public double getCurrentEquity() {
+        return accountEquity;
+    }
+
+    //Returns true if the daily consecutive-loss circuit breaker has locked the account.
+    public boolean isLockedOut() {
+        return lockedOut;
+    }
+
     //Evaluates whether a proposed trade is permitted under daily lockout status
     //and the 0.5% per-trade risk cap.
     //proposedRiskAmount Monetary stop-loss risk on the proposed trade
